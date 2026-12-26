@@ -23,6 +23,21 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(requestLogger);
 
+// Cached MongoDB connection middleware (required for Vercel serverless)
+let dbPromise = null;
+app.use(async (_req, _res, next) => {
+  try {
+    if (!dbPromise) {
+      dbPromise = connectDB();
+    }
+    await dbPromise;
+    next();
+  } catch (error) {
+    dbPromise = null;
+    next(error);
+  }
+});
+
 // Serve static frontend UI from public/
 app.use(express.static(path.join(__dirname, 'public')));
 
@@ -71,7 +86,6 @@ const startServer = async () => {
   }
 };
 
-// Export app for testing/inspection and only listen when invoked directly
 if (require.main === module) {
   startServer();
 }
