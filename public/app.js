@@ -9,6 +9,7 @@
     vehicles: [],
     reservations: [],
     transactions: [],
+    users: [],
   };
 
   const $ = (id) => document.getElementById(id);
@@ -104,6 +105,10 @@
     $('vehiclesTableBody').innerHTML = '<tr><td colspan="4" class="empty-cell">No vehicles registered yet.</td></tr>';
     $('reservationsTableBody').innerHTML = '<tr><td colspan="5" class="empty-cell">No reservations yet.</td></tr>';
     $('transactionsTableBody').innerHTML = '<tr><td colspan="7" class="empty-cell">No parking transactions yet.</td></tr>';
+    $('usersTableBody').innerHTML = '<tr><td colspan="5" class="empty-cell">No users loaded yet.</td></tr>';
+    $('pendingUsersBadge').classList.add('hidden');
+    $('pendingUsersBadge').textContent = '0';
+    $('pendingCountPill').textContent = '0 pending';
     $('zoneSummaryList').innerHTML = '<p class="empty-note">Loading zone availability...</p>';
     $('resVehicleId').innerHTML = '';
     $('resSlotId').innerHTML = '';
@@ -119,7 +124,9 @@
     if (!state.user) return;
     try {
       if (viewId === 'overviewView') {
-        await loadAllSlots();
+        const tasks = [loadAllSlots()];
+        if (isAdmin()) tasks.push(loadUsers());
+        await Promise.all(tasks);
       } else if (viewId === 'slotsView') {
         await Promise.all([loadAllSlots(), loadFilteredSlots()]);
       } else if (viewId === 'vehiclesView') {
@@ -130,7 +137,7 @@
         // Always fetch fresh vehicles, slots, reservations & transactions for gate entry/exit
         await Promise.all([loadVehicles(), loadAllSlots(), loadReservations(), loadTransactions()]);
       } else if (viewId === 'manageView' && isAdmin()) {
-        await Promise.all([loadSummaryReport(), loadAllSlots()]);
+        await Promise.all([loadUsers(), loadSummaryReport(), loadAllSlots()]);
       }
     } catch (err) {
       if (state.user) showAlert(err.message, 'error');
@@ -294,6 +301,7 @@
     state.vehicles = [];
     state.reservations = [];
     state.transactions = [];
+    state.users = [];
     hideReservationAlert();
     clearForms();
     if ($('vehicleSearchInput')) $('vehicleSearchInput').value = '';
@@ -594,6 +602,67 @@
       .join('');
   };
 
+  const renderUsersTable = () => {
+    const tbody = $('usersTableBody');
+    if (!tbody) return;
+
+    const pendingCount = state.users.filter((u) => (u.accountStatus || 'approved') === 'pending').length;
+    const badge = $('pendingUsersBadge');
+    badge.textContent = String(pendingCount);
+    badge.classList.toggle('hidden', pendingCount === 0);
+    $('pendingCountPill').textContent = `${pendingCount} pending`;
+
+    const filter = $('userStatusFilter').value;
+    const list = filter
+      ? state.users.filter((u) => (u.accountStatus || 'approved') === filter)
+      : state.users;
+
+    if (!list.length) {
+      tbody.innerHTML = '<tr><td colspan="5" class="empty-cell">No matching user accounts found.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = list
+      .map((u) => {
+        const status = u.accountStatus || 'approved';
+        const isSelf = state.user && String(u._id) === String(state.user._id);
+        let actions = '<span class="muted">You</span>';
+
+        if (!isSelf) {
+          if (status === 'pending') {
+            actions = `
+              <div class="action-group">
+                <button type="button" class="btn btn-primary btn-sm btn-user-status" data-user-id="${escapeHtml(u._id)}" data-next-status="approved">Approve</button>
+                <button type="button" class="btn btn-danger btn-sm btn-user-status" data-user-id="${escapeHtml(u._id)}" data-next-status="rejected">Reject</button>
+              </div>
+            `;
+          } else if (status === 'rejected') {
+            actions = `<button type="button" class="btn btn-primary btn-sm btn-user-status" data-user-id="${escapeHtml(u._id)}" data-next-status="approved">Approve</button>`;
+          } else {
+            actions = `<button type="button" class="btn btn-danger btn-sm btn-user-status" data-user-id="${escapeHtml(u._id)}" data-next-status="rejected">Revoke</button>`;
+          }
+        }
+
+        return `
+          <tr>
+            <td><strong>${escapeHtml(u.name)}</strong></td>
+            <td>${escapeHtml(u.email)}</td>
+            <td>${escapeHtml(capitalize(u.role))}</td>
+            <td><span class="badge badge-${escapeHtml(status)}">${escapeHtml(status)}</span></td>
+            <td>${actions}</td>
+          </tr>
+        `;
+      })
+      .join('');
+  };
+
+  const loadUsers = async () => {
+    if (!isAdmin()) return;
+    const res = await apiRequest('/api/auth/users');
+    state.users = res.data || [];
+    renderUsersTable();
+  };
+
   const loadSummaryReport = async () => {
     if (!isAdmin()) return;
     const res = await apiRequest('/api/reports/summary');
@@ -609,7 +678,7 @@
     try {
       const tasks = [loadAllSlots(), loadFilteredSlots(), loadVehicles(), loadReservations()];
       if (isPrivileged()) tasks.push(loadTransactions());
-      if (isAdmin()) tasks.push(loadSummaryReport());
+      if (isAdmin()) tasks.push(loadSummaryReport(), loadUsers());
       await Promise.all(tasks);
     } catch (err) {
       if (state.user) showAlert(err.message, 'error');
@@ -695,7 +764,7 @@
       }
     });
 
-    // Register
+    // Register — account starts as 'pending' and awaits admin approval
     $('registerForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       try {
@@ -707,15 +776,16 @@
             password: $('regPassword').value,
           }),
         });
-        state.token = res.data.token;
-        state.user = res.data.user;
-        state.activeView = 'overviewView';
-        localStorage.setItem(TOKEN_KEY, state.token);
         clearForms();
-        setDefaultReservationTimes();
-        updateAuthUI();
-        await refreshDashboard();
-        showAlert(res.message);
+        // Switch back to Sign in tab without logging the user in
+        document.querySelectorAll('.tab-btn').forEach((b) => {
+          const isLogin = b.dataset.tab === 'loginTab';
+          b.classList.toggle('active', isLogin);
+          b.setAttribute('aria-selected', String(isLogin));
+        });
+        $('loginForm').classList.add('active');
+        $('registerForm').classList.remove('active');
+        showAlert(res.message, 'success', 'authAlert');
       } catch (err) {
         showAlert(err.message, 'error', 'authAlert');
       }
@@ -753,7 +823,32 @@
     $('refreshTxBtn').addEventListener('click', refreshEntryExitAction);
     $('refreshTxCardBtn').addEventListener('click', refreshEntryExitAction);
     $('refreshReportBtn').addEventListener('click', () => {
-      loadSummaryReport().catch((err) => showAlert(err.message, 'error'));
+      Promise.all([loadUsers(), loadSummaryReport()]).catch((err) => showAlert(err.message, 'error'));
+    });
+
+    $('refreshUsersBtn').addEventListener('click', () => {
+      loadUsers().catch((err) => showAlert(err.message, 'error'));
+    });
+
+    $('userStatusFilter').addEventListener('change', renderUsersTable);
+
+    // Admin approve / reject / revoke user access
+    $('usersTableBody').addEventListener('click', async (e) => {
+      const btn = e.target.closest('.btn-user-status');
+      if (!btn) return;
+      const userId = btn.dataset.userId;
+      const nextStatus = btn.dataset.nextStatus;
+      if (nextStatus === 'rejected' && !confirm('Decline or revoke access for this account?')) return;
+      try {
+        const res = await apiRequest(`/api/auth/users/${userId}/status`, {
+          method: 'PATCH',
+          body: JSON.stringify({ accountStatus: nextStatus }),
+        });
+        showAlert(res.message);
+        await loadUsers();
+      } catch (err) {
+        showAlert(err.message, 'error');
+      }
     });
 
     // Slot filters

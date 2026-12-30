@@ -1,6 +1,6 @@
 const mongoose = require('mongoose');
 const ApiError = require('../utils/apiError');
-const { USER_ROLES } = require('../models/User');
+const { USER_ROLES, ACCOUNT_STATUSES } = require('../models/User');
 const { VEHICLE_TYPES } = require('../models/Vehicle');
 const {
   SLOT_STATUSES,
@@ -56,6 +56,16 @@ const validateRoleUpdate = (req, _res, next) => {
   const { role } = req.body || {};
   if (!role || !USER_ROLES.includes(role)) {
     return next(new ApiError(400, `Role must be one of: ${USER_ROLES.join(', ')}.`));
+  }
+  next();
+};
+
+const validateAccountStatusUpdate = (req, _res, next) => {
+  const { accountStatus } = req.body || {};
+  if (!accountStatus || !ACCOUNT_STATUSES.includes(accountStatus)) {
+    return next(
+      new ApiError(400, `accountStatus must be one of: ${ACCOUNT_STATUSES.join(', ')}.`)
+    );
   }
   next();
 };
@@ -257,6 +267,7 @@ module.exports = {
   validateRegister,
   validateLogin,
   validateRoleUpdate,
+  validateAccountStatusUpdate,
   validateVehicle,
   validateSlotCreate,
   validateSlotUpdate,

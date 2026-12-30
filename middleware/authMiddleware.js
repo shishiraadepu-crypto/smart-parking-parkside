@@ -22,6 +22,20 @@ const protect = async (req, _res, next) => {
       throw new ApiError(401, 'User associated with this token no longer exists.');
     }
 
+    if (user.accountStatus === 'pending') {
+      throw new ApiError(
+        403,
+        'Your account is pending admin approval. Please wait for an administrator to grant access.'
+      );
+    }
+
+    if (user.accountStatus === 'rejected') {
+      throw new ApiError(
+        403,
+        'Your account access has been declined or revoked by an administrator.'
+      );
+    }
+
     req.user = user;
     next();
   } catch (error) {

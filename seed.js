@@ -111,6 +111,8 @@ const seed = async () => {
       email: account.email,
       passwordHash,
       role: account.role,
+      accountStatus: 'approved',
+      approvedAt: new Date(),
     });
     userByEmail.set(account.email, user);
   }

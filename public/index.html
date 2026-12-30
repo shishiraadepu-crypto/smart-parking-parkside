@@ -43,6 +43,7 @@
         </form>
 
         <form id="registerForm" class="tab-panel" autocomplete="off">
+          <p class="auth-note">New accounts require admin approval before you can sign in.</p>
           <div class="form-group">
             <label for="regName">Full name</label>
             <input id="regName" type="text" value="" autocomplete="off" required minlength="2" placeholder="Enter your full name" />
@@ -140,6 +141,7 @@
               <path d="M7 15l4-4 3 3 5-6" />
             </svg>
             <span>Manage &amp; Reports</span>
+            <span id="pendingUsersBadge" class="nav-badge hidden">0</span>
           </button>
         </nav>
       </div>
@@ -559,11 +561,50 @@
             <div>
               <p class="kicker">ADMINISTRATION</p>
               <h1>Manage &amp; Reports</h1>
-              <p class="page-subtitle">Add new parking slots, inspect operational totals, and export CSV reports.</p>
+              <p class="page-subtitle">Approve user access, add new parking slots, and export CSV reports.</p>
             </div>
             <button id="refreshReportBtn" class="text-action-btn" type="button">
               Refresh <span aria-hidden="true">↻</span>
             </button>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>User access requests</h2>
+                <p class="card-subtitle">Approve or decline newly registered accounts before they can sign in.</p>
+              </div>
+              <div class="header-actions-inline">
+                <span id="pendingCountPill" class="pill badge-pending">0 pending</span>
+                <button id="refreshUsersBtn" class="btn btn-secondary btn-sm" type="button">Refresh ↻</button>
+              </div>
+            </div>
+
+            <div class="filter-bar">
+              <select id="userStatusFilter" aria-label="Filter users by access status">
+                <option value="">All accounts</option>
+                <option value="pending">Pending approval</option>
+                <option value="approved">Approved</option>
+                <option value="rejected">Rejected</option>
+              </select>
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>Email</th>
+                    <th>Role</th>
+                    <th>Access status</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="usersTableBody">
+                  <tr><td colspan="5" class="empty-cell">No users loaded yet.</td></tr>
+                </tbody>
+              </table>
+            </div>
           </div>
 
           <div class="card">

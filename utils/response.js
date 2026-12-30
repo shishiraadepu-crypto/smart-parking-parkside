@@ -1,12 +1,9 @@
 const sendResponse = (res, statusCode, message, data = null) => {
-  const payload = {
+  return res.status(statusCode).json({
     success: statusCode >= 200 && statusCode < 300,
     message,
-  };
-  if (data !== null) {
-    payload.data = data;
-  }
-  return res.status(statusCode).json(payload);
+    data,
+  });
 };
 
 module.exports = { sendResponse };

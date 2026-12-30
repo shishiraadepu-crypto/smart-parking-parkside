@@ -5,6 +5,7 @@ const {
   getMe,
   listUsers,
   updateUserRole,
+  updateUserAccountStatus,
 } = require('../controllers/authController');
 const { protect } = require('../middleware/authMiddleware');
 const { authorizeRoles } = require('../middleware/roleMiddleware');
@@ -12,6 +13,7 @@ const {
   validateRegister,
   validateLogin,
   validateRoleUpdate,
+  validateAccountStatusUpdate,
   validateObjectIdParam,
 } = require('../middleware/validateMiddleware');
 
@@ -28,6 +30,14 @@ router.patch(
   validateObjectIdParam('id'),
   validateRoleUpdate,
   updateUserRole
+);
+router.patch(
+  '/users/:id/status',
+  protect,
+  authorizeRoles('admin'),
+  validateObjectIdParam('id'),
+  validateAccountStatusUpdate,
+  updateUserAccountStatus
 );
 
 module.exports = router;

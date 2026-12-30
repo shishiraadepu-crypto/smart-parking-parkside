@@ -23,9 +23,10 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(requestLogger);
 
-// Cached MongoDB connection middleware (required for Vercel serverless)
+// Cached MongoDB connection middleware (for Vercel serverless deployments)
 let dbPromise = null;
-app.use(async (_req, _res, next) => {
+app.use('/api', async (req, _res, next) => {
+  if (req.path === '/health') return next();
   try {
     if (!dbPromise) {
       dbPromise = connectDB();
@@ -86,6 +87,7 @@ const startServer = async () => {
   }
 };
 
+// Export app for testing/inspection and only listen when invoked directly
 if (require.main === module) {
   startServer();
 }
